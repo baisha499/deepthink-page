@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- DeepThink 对话网页复刻 · 版本 v1.0.1 -->
+<!-- DeepThink 对话网页复刻 · 版本 v1.0.3 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -18,50 +18,22 @@
   --line:#eceef2;
   --bubble:#f4f5f7;
   --green:#3fbf7f;
-  --page-bg:#e9ecf1;        /* 桌面手机外壳外部背景 */
 }
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{height:100%;}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-  color:var(--text);background:var(--page-bg);font-size:15px;line-height:1.6;
-  display:flex;align-items:center;justify-content:center;min-height:100vh;
+  color:var(--text);background:#fff;font-size:15px;line-height:1.6;
 }
 img{display:block;max-width:100%;}
 button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit;}
 svg{display:block;}
 
-/* ================= 手机外壳（桌面预览用） ================= */
+/* ================= 页面根容器：自适应全屏，桌面居中限宽 ================= */
 .phone{
-  width:390px;height:844px;max-height:100vh;background:#fff;position:relative;
+  width:100%;max-width:520px;height:100vh;height:100dvh;margin:0 auto;background:#fff;position:relative;
   display:flex;flex-direction:column;overflow:hidden;
-  border-radius:44px;box-shadow:0 24px 70px rgba(20,30,60,.28),0 0 0 10px #1c1c1e,0 0 0 12px #2c2c2e;
 }
-/* 手机端全屏 */
-@media(max-width:480px){
-  body{display:block;background:#fff;}
-  .phone{width:100vw;height:100vh;max-height:none;border-radius:0;box-shadow:none;}
-}
-
-/* 状态栏 */
-.statusbar{
-  height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:space-between;
-  padding:0 26px;font-size:14px;font-weight:600;color:#111;background:#fff;position:relative;z-index:5;
-}
-.statusbar .sb-right{display:flex;align-items:center;gap:6px;}
-.statusbar .notch{position:absolute;left:50%;top:9px;transform:translateX(-50%);width:110px;height:26px;background:#111;border-radius:16px;}
-/* 浏览器地址栏 */
-.addrbar{
-  height:44px;flex:0 0 44px;display:flex;align-items:center;gap:8px;padding:0 14px;
-  background:#f2f3f5;border-bottom:1px solid #e4e6ea;
-}
-.addrbar .url{
-  flex:1;background:#fff;border-radius:10px;padding:7px 12px;font-size:12px;color:#5a5f68;
-  display:flex;align-items:center;gap:7px;overflow:hidden;white-space:nowrap;
-}
-.addrbar .url .lock{color:#7b8089;flex:0 0 auto;}
-.addrbar .url span{overflow:hidden;text-overflow:ellipsis;}
-.addrbar .refresh{color:#6a6f78;flex:0 0 auto;}
 
 /* ================= 网页内容区 ================= */
 .webapp{flex:1;display:flex;flex-direction:column;min-height:0;background:#fff;}
@@ -146,15 +118,20 @@ svg{display:block;}
 .composer .tools{display:flex;align-items:center;gap:9px;margin-top:10px;}
 .chip{
   display:flex;align-items:center;gap:5px;background:var(--blue-light);color:var(--blue);
-  border-radius:14px;padding:6px 12px;font-size:13px;font-weight:500;
+  border-radius:14px;padding:6px 12px;font-size:13px;font-weight:500;transition:.2s;
 }
 .chip svg{opacity:.85;}
 .chip.gray{background:#f2f3f5;color:#5f6570;}
+.chip:active{transform:scale(.94);}
+.chip.selected,.chip.gray.selected{background:var(--blue);color:#fff;}
+.chip.selected svg{opacity:1;}
 .send{
-  margin-left:auto;width:34px;height:34px;border-radius:50%;background:var(--bubble);
+  margin-left:auto;width:36px;height:36px;border-radius:50%;background:var(--blue);
   display:flex;align-items:center;justify-content:center;color:#fff;transition:.2s;flex:0 0 auto;
+  box-shadow:0 3px 10px rgba(77,107,254,.35);
 }
-.send.active{background:var(--blue);}
+.send:active{transform:scale(.9);}
+.send.active{background:var(--blue-deep);}
 .composer .tip{text-align:center;color:#c0c4cc;font-size:11px;margin-top:9px;}
 
 /* ================= 弹窗遮罩 ================= */
@@ -220,31 +197,6 @@ svg{display:block;}
 <body>
 
 <div class="phone">
-  <!-- 状态栏 -->
-  <div class="statusbar">
-    <div class="notch"></div>
-    <span id="clock">16:44</span>
-    <div class="sb-right">
-      <!-- 信号/wifi/电池 SVG -->
-      <svg width="18" height="12" viewBox="0 0 18 12"><g fill="#111"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></g></svg>
-      <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5 1 4.8A10 10 0 0 1 15 4.8z" fill="#111"/></svg>
-      <svg width="26" height="13" viewBox="0 0 26 13"><rect x="0.5" y="0.5" width="21" height="12" rx="3" fill="none" stroke="#111"/><rect x="2.5" y="2.5" width="15" height="8" rx="1.5" fill="#111"/><rect x="23" y="4" width="2.5" height="5" rx="1" fill="#111"/></svg>
-    </div>
-  </div>
-
-  <!-- 浏览器地址栏 -->
-  <div class="addrbar">
-    <div class="url">
-      <span class="lock">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-      </span>
-      <span>content://com.tencent.mobileqq.fileprovi...</span>
-    </div>
-    <button class="refresh" aria-label="刷新" onclick="location.reload()">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>
-    </button>
-  </div>
-
   <!-- 网页主体 -->
   <div class="webapp">
     <div class="banner"><span class="gift">🎁</span><span id="bannerText"></span></div>
@@ -267,11 +219,11 @@ svg{display:block;}
       <div class="box" id="composerBox">
         <textarea id="questionInput" rows="1" placeholder="给 DeepThink 发送消息"></textarea>
         <div class="tools">
-          <button class="chip" onclick="toast('已开启深度思考')">
+          <button class="chip selected" onclick="toggleTool(this,'深度思考')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
             深度思考
           </button>
-          <button class="chip gray" onclick="toast('已开启智能搜索')">
+          <button class="chip gray" onclick="toggleTool(this,'智能搜索')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
             智能搜索
           </button>
@@ -357,13 +309,6 @@ let answer = DATA.defaultAnswer;       // 用户自己填的答案（讽刺点�
 /* 顶部静态文案 */
 $('bannerText').textContent = DATA.banner;
 $('tbTitle').textContent = DATA.defaultTitle;
-
-/* 时钟：显示当前时间 */
-function tick(){
-  const d=new Date();
-  $('clock').textContent = String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-}
-tick(); setInterval(tick, 30000);
 
 /* 渲染欢迎页 */
 function renderWelcome(){
@@ -461,7 +406,23 @@ function closeOverlay(id){ $(id).classList.remove('show'); }
 let toastTimer;
 function toast(msg){
   const t=$('toast'); t.textContent=msg; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),1600);
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+/* 工具按钮切换选中态 */
+function toggleTool(btn,label){
+  const on=btn.classList.toggle('selected');
+  toast((on?'已开启':'已关闭')+label);
+}
+
+/* 复制按钮真正写入剪贴板 */
+function copyAnswer(btn){
+  const text=content.querySelector('.answer')?.textContent||'';
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(()=>toast('已复制')).catch(()=>toast('已复制'));
+  }else{
+    toast('已复制');
+  }
 }
 
 /* 初始化 */
