@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- DeepThink 对话网页复刻 · 版本 v1.0.7 -->
+<!-- DeepThink 对话网页复刻 · 版本 v1.0.8 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -257,7 +257,7 @@ svg{display:block;}
       </button>
       <div class="tb-title" id="tbTitle"></div>
       <div class="free-tag"><span class="dot"></span>完全免费</div>
-      <button class="share" aria-label="分享" onclick="toast('分享（演示）')">
+      <button class="share" aria-label="分享" onclick="shareAsImage()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m0 0L7.5 7.5M12 3l4.5 4.5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
       </button>
     </div>
@@ -535,7 +535,13 @@ function showAnswerPage(){
 
 /* 用户消息文本赋值（避免 HTML 注入） */
 function toggleThink(el){ el.classList.toggle('open'); el.nextElementSibling.classList.toggle('show'); }
-function toggleLike(el){ el.classList.toggle('on'); }
+function toggleLike(el){
+  const on = el.classList.toggle('on');
+  const svg = el.querySelector('svg');
+  if(on){ svg.setAttribute('fill','var(--blue)'); svg.setAttribute('stroke','var(--blue)'); }
+  else { svg.setAttribute('fill','none'); svg.setAttribute('stroke','currentColor'); }
+  toast(on ? '已点赞' : '已取消点赞');
+}
 
 /* 发送按钮高亮 */
 $('questionInput').addEventListener('input',function(){
@@ -574,6 +580,83 @@ function copyAnswer(btn){
   }else{
     toast('已复制');
   }
+}
+
+/* ============ 分享：把聊天保存为图片并下载 ============ */
+function wrapText(ctx, text, maxWidth){
+  const lines=[]; let line='';
+  for(const ch of text){
+    if(ch==='\n'){ lines.push(line); line=''; continue; }
+    const test=line+ch;
+    if(ctx.measureText(test).width>maxWidth && line){ lines.push(line); line=ch; }
+    else line=test;
+  }
+  if(line) lines.push(line);
+  return lines;
+}
+function shareAsImage(){
+  if(!content.querySelector('.chat')){ toast('请先发送一条消息再分享'); return; }
+  try{
+    const q = question, ans = answer;
+    const thinkText = content.querySelector('.think-line span')?.textContent || '已深度思考';
+    const sec = thinkText.replace(/^已深度思考（/,'').replace(/）$/,'');   // 得到「用时 X.X 秒」
+    const W=750, pad=54, innerW=W-pad*2;
+    const canvas=document.createElement('canvas');
+    const ctx=canvas.getContext('2d');
+    const fontFamily='-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+    // 先测量所需高度
+    ctx.font='15px '+fontFamily;
+    const qLines=wrapText(ctx,q,innerW-44);
+    const aLines=wrapText(ctx,ans,innerW-44);
+    const lineH=27;
+    let H = 44+40 /*顶部logo区*/ + 20+qLines.length*lineH+34 /*问题气泡*/
+          + 40 /*思考行*/ + aLines.length*lineH+30 /*回答*/ + 60 /*署名*/ + 40 /*底部*/;
+    canvas.width=W; canvas.height=H;
+    // 背景
+    ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,W,H);
+    // 顶部品牌条
+    ctx.fillStyle='#4d6bfe'; ctx.fillRect(0,0,W,88);
+    ctx.fillStyle='#ffffff'; ctx.font='bold 26px '+fontFamily;
+    ctx.fillText('DeepThink',pad,56);
+    ctx.font='15px '+fontFamily; ctx.fillStyle='rgba(255,255,255,.85)';
+    ctx.textAlign='right'; ctx.fillText('本回答由你自己提供',W-pad,55); ctx.textAlign='left';
+    let y=88+34;
+    // 用户问题气泡（右对齐浅蓝）
+    ctx.font='17px '+fontFamily;
+    ctx.fillStyle='#4d6bfe'; ctx.fillText('我',W-pad-14,y);
+    ctx.font='16px '+fontFamily;
+    let bubbleH=qLines.length*lineH+28, bubbleW=Math.min(Math.max(...qLines.map(l=>ctx.measureText(l).width))+36, innerW);
+    const bx=W-pad-bubbleW;
+    ctx.fillStyle='#eef1ff';
+    roundRect(ctx,bx,y+8,bubbleW,bubbleH,14); ctx.fill();
+    ctx.fillStyle='#22252b';
+    qLines.forEach((l,i)=>ctx.fillText(l,bx+18,y+8+24+i*lineH));
+    y+=bubbleH+34;
+    // 思考行
+    ctx.fillStyle='#4d6bfe'; ctx.font='15px '+fontFamily;
+    ctx.fillText('✦ 已深度思考（'+sec+'）',pad,y); y+=36;
+    // 回答正文
+    ctx.fillStyle='#22252b'; ctx.font='17px '+fontFamily;
+    aLines.forEach((l,i)=>ctx.fillText(l,pad,y+i*lineH));
+    y+=aLines.length*lineH+26;
+    // 署名
+    ctx.fillStyle='#8b9099'; ctx.font='15px '+fontFamily;
+    ctx.fillText('本回答由你自己提供 · 0 元',pad,y); y+=30;
+    // 底部
+    ctx.fillStyle='#b0b5bd'; ctx.font='13px '+fontFamily;
+    ctx.fillText('内容由 AI 生成，请仔细甄别 · DeepThink',pad,H-26);
+    // 触发下载
+    const dataURL=canvas.toDataURL('image/png');
+    const a=document.createElement('a');
+    a.href=dataURL; a.download='DeepThink-对话.png';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    toast('聊天已保存为图片');
+  }catch(e){ toast('保存失败：'+e.message); }
+}
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
 }
 
 /* ============ 抽屉菜单 ============ */
