@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- DeepThink 对话网页复刻 · 版本 v1.0.3 -->
+<!-- DeepThink 对话网页复刻 · 版本 v1.0.4 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -117,13 +117,12 @@ svg{display:block;}
 .composer textarea::placeholder{color:#b3b8c1;}
 .composer .tools{display:flex;align-items:center;gap:9px;margin-top:10px;}
 .chip{
-  display:flex;align-items:center;gap:5px;background:var(--blue-light);color:var(--blue);
+  display:flex;align-items:center;gap:5px;background:#f2f3f5;color:#5f6570;
   border-radius:14px;padding:6px 12px;font-size:13px;font-weight:500;transition:.2s;
 }
 .chip svg{opacity:.85;}
-.chip.gray{background:#f2f3f5;color:#5f6570;}
 .chip:active{transform:scale(.94);}
-.chip.selected,.chip.gray.selected{background:var(--blue);color:#fff;}
+.chip.selected{background:var(--blue);color:#fff;}
 .chip.selected svg{opacity:1;}
 .send{
   margin-left:auto;width:36px;height:36px;border-radius:50%;background:var(--blue);
@@ -223,7 +222,7 @@ svg{display:block;}
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
             深度思考
           </button>
-          <button class="chip gray" onclick="toggleTool(this,'智能搜索')">
+          <button class="chip" onclick="toggleTool(this,'智能搜索')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
             智能搜索
           </button>
