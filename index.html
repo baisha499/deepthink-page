@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- DeepThink 对话网页复刻 · 版本 v1.0.6 -->
+<!-- DeepThink 对话网页复刻 · 版本 v1.0.7 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -213,6 +213,11 @@ svg{display:block;}
   font-size:14px;font-family:inherit;color:var(--text);resize:none;min-height:84px;outline:none;line-height:1.6;
 }
 .answer-input::placeholder{color:#b3b8c1;}
+.reject-hint{
+  display:none;margin-top:12px;background:#fff6e8;border:1px solid #ffe0b2;color:#c47a12;
+  border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6;
+}
+.reject-hint.show{display:block;animation:pop .2s ease;}
 .modal .btn.primary.full{width:100%;margin-top:16px;}
 
 /* 成功弹窗 */
@@ -326,6 +331,7 @@ svg{display:block;}
       <p class="desc" id="questionDesc"></p>
       <div class="q-box" id="questionBox"></div>
       <textarea class="answer-input" id="userAnswer" placeholder="在这里输入你的答案...（随便写也行）"></textarea>
+      <div class="reject-hint" id="rejectHint"></div>
       <button class="btn primary full" onclick="submitAnswer()">提交答案</button>
     </div>
   </div>
@@ -385,6 +391,7 @@ let currentChatId = null;                  // 当前对话 id，null 表示新�
 let pendingThinkSec = null;                // 当前对话完成后记录的真实思考用时
 let isRegenerating = false;                // 是否处于「重新生成」流程
 let prevAnswer = '';                       // 重新生成前的旧答案（用于保证不同）
+let baselineAnswer = '';                   // 本次答题框打开时的原答案（用于判断是否同一句话）
 // 重新生成时的备用答案池（保证与旧答案不同）
 const ALT_ANSWERS = [
   '重新想了想：这类讨论变少，其实是因为大家都忙着把自己的答案交给 AI，没空再讨论 AI 了。',
@@ -439,15 +446,26 @@ function showAnswerQuestion(){
   $('questionDesc').textContent = DATA.questionDesc;
   $('questionBox').textContent = question;
   $('userAnswer').value = '';
+  baselineAnswer = answer;              // 记录原答案：首次提问时是默认答案
+  $('rejectHint').classList.remove('show');
   openOverlay('ovQuestion');
 }
 
 /* 提交答案 → 成功弹窗 */
 function submitAnswer(){
   let a = $('userAnswer').value.trim();
+  // 输入了和原答案相同的一句话：不进入下一个弹窗，提示用户换一个答案
+  if(a && a === baselineAnswer.trim()){
+    const hint = $('rejectHint');
+    hint.textContent = '这个问题用户不太满意，请换一个其他答案再回答一次~';
+    hint.classList.add('show');
+    $('userAnswer').focus();
+    return;
+  }
+  $('rejectHint').classList.remove('show');
   if(isRegenerating){
-    // 重新生成：答案不能与上一次相同（相同或为空则换一个备用答案）
-    if(!a || a === prevAnswer.trim()) a = pickDifferentAnswer(prevAnswer.trim());
+    // 重新生成：留空则给一个与原来不同的备用答案
+    if(!a) a = pickDifferentAnswer(prevAnswer.trim());
     isRegenerating = false;
   }
   answer = a || DATA.defaultAnswer;   // 空则用默认答案
@@ -466,12 +484,14 @@ function pickDifferentAnswer(oldA){
 /* 重新生成：重新问一遍问题（重新答题），并保证新答案与旧答案不同 */
 function regenerate(){
   prevAnswer = answer;
+  baselineAnswer = answer;          // 重新生成时，原答案就是上一次的回答
   isRegenerating = true;
   pendingThinkSec = null;
   thinkStart = Date.now();          // 重新计时
   $('questionDesc').textContent = '请重新回答下面的问题，换一个说法来生成新的回答。';
   $('questionBox').textContent = question;
   $('userAnswer').value = '';
+  $('rejectHint').classList.remove('show');
   openOverlay('ovQuestion');
 }
 
