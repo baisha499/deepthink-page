@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- DeepThink 对话网页复刻 · 版本 v1.0.4 -->
+<!-- DeepThink 对话网页复刻 · 版本 v1.0.5 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -296,7 +296,7 @@ const DATA = {
   questionDesc: "这个问题只有你会答，所以请你先答一遍，答完我们就免费告诉你答案。",
   doneDesc: "你已获得 1 次免费使用额度，本次回答已免费解锁。",
   doneWarn: "温馨提示：下次提问仍需完成任务——这就是完全免费的代价。",
-  thinkTime: "37.7",   // 深度思考用时（秒）
+  // 深度思考用时改为真实计时：从提问开始到出结果的实际秒数（不再固定 37.7）
   thinkDetail: "用户希望探讨为何关于 AI 幻觉的讨论逐渐减少。经过分析，可从话题生命周期与公众认知变化两个角度作答：问题的减少并不代表问题被解决，而是话题从“新鲜话题”沉淀为“已知缺陷”，关注度自然回落，讨论的焦点和方式随之发生转移。"
 };
 
@@ -304,6 +304,7 @@ const $ = id => document.getElementById(id);
 const content = $('content');
 let question = DATA.defaultQuestion;   // 用户的问题
 let answer = DATA.defaultAnswer;       // 用户自己填的答案（讽刺点：作为 AI 回答返回）
+let thinkStart = 0;                    // 深度思考起始时间戳（真实计时用）
 
 /* 顶部静态文案 */
 $('bannerText').textContent = DATA.banner;
@@ -329,6 +330,7 @@ function renderWelcome(){
 function askQuestion(){
   const q = $('questionInput').value.trim();
   if(q){ question = q; }
+  thinkStart = Date.now();   // 从提问这一刻开始真实计时
   $('taskDesc').textContent = DATA.taskDesc;
   openOverlay('ovTask');
 }
@@ -358,12 +360,14 @@ function showAnswerPage(){
   $('questionInput').value = '';       // 清空输入框
   $('sendBtn').classList.remove('active');
   $('tbTitle').textContent = question.length>14 ? question.slice(0,14)+'…' : question;
+  // 真实计时：从提问开始到此刻经过的秒数（保留一位小数）
+  const thinkSec = ((Date.now() - thinkStart) / 1000).toFixed(1);
   content.innerHTML = `
     <div class="chat">
       <div class="msg-user"></div>
       <div class="think-line" onclick="toggleThink(this)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
-        <span>已深度思考（用时 ${DATA.thinkTime} 秒）</span>
+        <span>已深度思考（用时 ${thinkSec} 秒）</span>
         <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
       </div>
       <div class="think-detail">${DATA.thinkDetail}</div>
