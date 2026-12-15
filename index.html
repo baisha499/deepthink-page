@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- DeepThink 对话网页复刻 · 版本 v1.2.2 -->
+<!-- DeepThink 对话网页复刻 · 版本 v1.2.3 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -288,6 +288,41 @@ svg{display:block;}
 .reject-hint.show{display:block;animation:pop .2s ease;}
 .modal .btn.primary.full{width:100%;margin-top:16px;}
 
+/* ---- 联网搜索门槛（需搜索满 30 秒才可回答） ---- */
+.answer-input.locked{background:#f2f3f5;color:#b0b5bd;border-color:#e2e5ea;cursor:not-allowed;}
+.search-gate{
+  display:none;margin-bottom:12px;background:#eef3ff;border:1px solid #d9e2ff;
+  border-radius:12px;padding:12px 14px;
+}
+.search-gate.show{display:block;}
+.sg-title{font-size:14px;font-weight:700;color:var(--blue);margin-bottom:5px;}
+.sg-tip{font-size:12.5px;color:#5f6570;line-height:1.6;margin-bottom:10px;}
+.sg-tip .countdown{color:var(--blue);font-weight:700;}
+.search-gate .btn{padding:9px 0;font-size:14px;}
+.search-gate .btn:disabled{background:#c9d2f5;cursor:not-allowed;}
+
+/* ---- 搜索进度提示（预览弹窗内） ---- */
+.search-progress{
+  width:100%;max-width:760px;background:#fff;border-radius:12px 12px 0 0;
+  padding:12px 14px;border-bottom:1px solid var(--line);flex:0 0 auto;
+}
+.sp-row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.sp-label{font-size:13px;color:#3a3f47;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sp-time{font-size:13px;color:var(--blue);font-weight:700;white-space:nowrap;}
+.sp-track{height:6px;background:#eceffb;border-radius:6px;margin-top:9px;overflow:hidden;}
+.sp-fill{height:100%;width:0;background:var(--blue);border-radius:6px;transition:width .3s;}
+.sp-hint{font-size:11.5px;color:#9aa1ad;margin-top:7px;line-height:1.5;}
+.sp-done{color:#1a9d5c;font-weight:700;}
+
+/* ---- 回答页参考链接 ---- */
+.ref-line{
+  margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);
+  font-size:13px;line-height:1.7;color:#5f6570;word-break:break-all;
+}
+.ref-line .ref-label{color:#8b9099;margin-right:4px;}
+.ref-line a{color:var(--blue);text-decoration:none;}
+.ref-line a:hover{text-decoration:underline;}
+
 /* 成功弹窗 */
 .gift-wrap{display:flex;justify-content:center;margin-bottom:16px;}
 .gift-icon{
@@ -390,7 +425,7 @@ svg{display:block;}
     <div class="preview-box">
       <div class="preview-head">
         <span class="preview-name" id="pvName"></span>
-        <button class="preview-close" aria-label="关闭预览" onclick="closeOverlay('ovPreview')">
+        <button class="preview-close" aria-label="关闭预览" onclick="closePreview()">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
@@ -420,9 +455,14 @@ svg{display:block;}
       <p class="desc" id="questionDesc"></p>
       <div class="q-box" id="questionBox"></div>
       <div class="q-files" id="qFiles"></div>
+      <div class="search-gate" id="searchGate">
+        <div class="sg-title">需先联网搜索 30 秒</div>
+        <div class="sg-tip" id="searchGateTip">开启联网搜索后，需搜索满 30 秒才可以回答问题</div>
+        <button class="btn primary" id="goSearchBtn" onclick="openSearchPreview()">去搜索</button>
+      </div>
       <textarea class="answer-input" id="userAnswer" placeholder="在这里输入你的答案...（随便写也行）"></textarea>
       <div class="reject-hint" id="rejectHint"></div>
-      <button class="btn primary full" onclick="submitAnswer()">提交答案</button>
+      <button class="btn primary full" id="submitAnswerBtn" onclick="submitAnswer()">提交答案</button>
     </div>
   </div>
 
@@ -483,6 +523,14 @@ let isRegenerating = false;                // 是否处于「重新生成」流�
 let prevAnswer = '';                       // 重新生成前的旧答案（用于保证不同）
 let baselineAnswer = '';                   // 本次答题框打开时的原答案（用于判断是否同一句话）
 let questionFiles = [];                    // 本次提问携带的附件快照（回答页展示，只读）
+// 联网搜索门槛（智能搜索开启时：需搜索满 30 秒且关闭预览后才可回答）
+let searchGateOn = false;                  // 本次对话是否开启了联网搜索门槛
+let searchAccumMs = 0;                     // 累计搜索时长（毫秒）
+let searchStartTs = 0;                     // 本段搜索开始时间戳
+let searchUnlocked = false;                // 是否已满足搜索门槛、可回答
+let searchTimer = null;                    // 搜索计时 interval
+let refUrl = '';                           // 本次回答的真实搜索参考链接
+let previewIsSearch = false;               // 当前预览是否为联网搜索预览（区别于文件预览）
 // 重新生成时的备用答案池（保证与旧答案不同）
 const ALT_ANSWERS = [
   '重新想了想：这类讨论变少，其实是因为大家都忙着把自己的答案交给 AI，没空再讨论 AI 了。',
@@ -559,8 +607,12 @@ function loadScript(src){
 /* 预览文件：图片/PDF/文本/Word/Excel/PPT */
 function previewFile(id){
   const f=uploads.find(function(x){return x.id===id;}); if(!f) return;
+  previewIsSearch = false;
+  clearInterval(searchTimer); searchTimer = null;   // 文件预览暂停搜索计时
   $('pvName').textContent=f.name;
   const body=$('pvBody');
+  // 恢复文件预览默认布局（搜索预览时改过内联样式）
+  body.style.flexDirection=''; body.style.alignItems=''; body.style.padding='';
   body.innerHTML='<div class="preview-loading">正在载入预览…</div>';
   openOverlay('ovPreview');
   const ext=f.ext, file=f.file;
@@ -665,11 +717,17 @@ function showAnswerQuestion(){
   baselineAnswer = answer;              // 记录原答案：首次提问时是默认答案
   $('rejectHint').classList.remove('show');
   renderQFiles();                       // 展示已上传文件（只读，可点预览，无删除）
+  setupSearchGate();                    // 若开启联网搜索，锁回答框并要求先搜索 30 秒
   openOverlay('ovQuestion');
 }
 
 /* 提交答案 → 成功弹窗 */
 function submitAnswer(){
+  // 联网搜索门槛：未搜索满 30 秒禁止提交
+  if(searchGateOn && !searchUnlocked){
+    toast('请先点击「去搜索」，并停留满 30 秒后再关闭窗口，才能回答');
+    return;
+  }
   let a = $('userAnswer').value.trim();
   // 仅「重新生成」时拦截相同答案；正常新提问（含内容相同）一律放行
   if(isRegenerating && a && a === baselineAnswer.trim()){
@@ -710,6 +768,7 @@ function regenerate(){
   $('userAnswer').value = '';
   $('rejectHint').classList.remove('show');
   renderQFiles();                       // 重新生成也展示附件（只读）
+  setupSearchGate();                    // 重新生成同样需先满足联网搜索门槛
   openOverlay('ovQuestion');
 }
 
@@ -724,7 +783,7 @@ function showAnswerPage(){
   // 保存/更新当前对话到历史
   if(!currentChatId) currentChatId = uid();
   const existing = conversations.find(c=>c.id===currentChatId);
-  const chatData = {id:currentChatId, title:question, question, answer, thinkSec, time:Date.now()};
+  const chatData = {id:currentChatId, title:question, question, answer, thinkSec, time:Date.now(), refUrl:refUrl};
   if(existing){ Object.assign(existing, chatData); }
   else{ conversations.unshift(chatData); }
   saveConversations();
@@ -739,6 +798,7 @@ function showAnswerPage(){
       </div>
       <div class="think-detail">${DATA.thinkDetail}</div>
       <div class="answer"></div>
+      <div class="ref-slot"></div>
       <div class="answer-action">
         <button onclick="copyAnswer(this)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>复制</button>
         <button onclick="regenerate()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
@@ -748,6 +808,7 @@ function showAnswerPage(){
     </div>`;
   content.querySelector('.msg-user').textContent = question;
   content.querySelector('.answer').textContent = answer;
+  renderRefLink(content.querySelector('.ref-slot'), refUrl);
   // 用户消息下方展示本次提问携带的附件（只读，可点预览）
   if(questionFiles.length){
     const strip=document.createElement('div');
@@ -781,8 +842,15 @@ $('questionInput').addEventListener('keydown',function(e){
 /* 弹窗控制 */
 function openOverlay(id){ $(id).classList.add('show'); }
 function closeOverlay(id){ $(id).classList.remove('show'); }
+/* 关闭预览：先结算联网搜索计时，再关闭 */
+function closePreview(){
+  if(previewIsSearch) onSearchPreviewClosed();
+  closeOverlay('ovPreview');
+}
 [ 'ovTask','ovQuestion','ovDone','ovPreview' ].forEach(id=>{
-  $(id).addEventListener('click',e=>{ if(e.target===$(id)) closeOverlay(id); });
+  $(id).addEventListener('click',e=>{
+    if(e.target===$(id)){ if(id==='ovPreview') closePreview(); else closeOverlay(id); }
+  });
 });
 
 /* Toast */
@@ -801,6 +869,115 @@ function toggleTool(btn,label){
   }
   const on=btn.classList.toggle('selected');
   toast((on?'已开启':'已关闭')+label);
+}
+
+/* ============ 联网搜索门槛：需搜索满 30 秒才可回答 ============ */
+const SEARCH_REQUIRED_MS = 30000;   // 需要搜索的时长（毫秒）
+
+/* 构造真实必应搜索链接（Bing 对网页内嵌更稳定） */
+function buildSearchUrl(q){
+  return 'https://cn.bing.com/search?q=' + encodeURIComponent(q);
+}
+
+/* 进入答题弹窗时，根据「智能搜索」是否开启，设置门槛 UI */
+function setupSearchGate(){
+  const chip = $('searchChip');
+  searchGateOn = !!(chip && chip.classList.contains('selected') && navigator.onLine);
+  searchAccumMs = 0;
+  searchStartTs = 0;
+  searchUnlocked = !searchGateOn;   // 未开搜索则直接解锁
+  refUrl = searchGateOn ? buildSearchUrl(question) : '';
+  clearInterval(searchTimer); searchTimer = null;
+  const gate = $('searchGate');
+  const ta = $('userAnswer');
+  const submitBtn = $('submitAnswerBtn');
+  if(searchGateOn){
+    gate.classList.add('show');
+    ta.classList.add('locked');
+    ta.readOnly = true;
+    ta.placeholder = '请先点击「去搜索」，搜索满 30 秒后才可回答';
+    submitBtn.disabled = true;
+    $('goSearchBtn').disabled = false;
+    $('goSearchBtn').textContent = '去搜索';
+    updateGateTip();
+  }else{
+    gate.classList.remove('show');
+    ta.classList.remove('locked');
+    ta.readOnly = false;
+    ta.placeholder = '在这里输入你的答案...（随便写也行）';
+    submitBtn.disabled = false;
+  }
+}
+
+function fmtSec(ms){ return (ms/1000).toFixed(1); }
+
+function updateGateTip(){
+  if(!searchGateOn || searchUnlocked) return;
+  const left = Math.max(0, SEARCH_REQUIRED_MS - searchAccumMs);
+  $('searchGateTip').innerHTML = '开启联网搜索后，需搜索满 <span class="countdown">30 秒</span>才可以回答问题。'
+    + (searchAccumMs>0 ? '（已搜索 <span class="countdown">'+fmtSec(searchAccumMs)+' 秒</span>，还差 '+fmtSec(left)+' 秒）' : '');
+}
+
+/* 点击「去搜索」：打开预览组件，用百度搜索当前问题，并开始计时 */
+function openSearchPreview(){
+  if(!searchGateOn) return;
+  const url = buildSearchUrl(question);
+  previewIsSearch = true;
+  $('pvName').textContent = '联网搜索：' + (question.length>20 ? question.slice(0,20)+'…' : question);
+  const body = $('pvBody');
+  body.style.flexDirection = 'column';
+  body.style.alignItems = 'stretch';
+  body.style.padding = '16px';
+  body.innerHTML =
+    '<div class="search-progress">'
+      +'<div class="sp-row"><span class="sp-label">正在联网搜索：「'+escapeHtml(question)+'」</span><span class="sp-time" id="spTime">0.0s / 30s</span></div>'
+      +'<div class="sp-track"><div class="sp-fill" id="spFill"></div></div>'
+      +'<div class="sp-hint" id="spHint">请停留搜索满 30 秒，然后关闭本预览窗口，即可开始回答问题。</div>'
+    +'</div>'
+    +'<iframe src="'+url+'" title="联网搜索" style="width:100%;flex:1;min-height:52vh;border:none;border-radius:0 0 8px 8px;background:#fff"></iframe>';
+  openOverlay('ovPreview');
+  // 开始/继续计时
+  searchStartTs = Date.now();
+  clearInterval(searchTimer);
+  searchTimer = setInterval(tickSearch, 200);
+  tickSearch();
+}
+
+/* 搜索计时：累计时长并更新进度条 */
+function tickSearch(){
+  if(!searchGateOn || searchUnlocked) return;
+  const cur = searchAccumMs + (Date.now() - searchStartTs);
+  const shown = Math.min(cur, SEARCH_REQUIRED_MS);
+  const spTime = $('spTime'), spFill = $('spFill'), spHint = $('spHint');
+  if(spTime) spTime.textContent = fmtSec(shown)+'s / 30s';
+  if(spFill) spFill.style.width = (shown/SEARCH_REQUIRED_MS*100)+'%';
+  if(cur >= SEARCH_REQUIRED_MS && spHint){
+    spHint.innerHTML = '<span class="sp-done">✓ 已满足 30 秒，请关闭本预览窗口开始回答</span>';
+  }
+}
+
+/* 关闭预览窗口时结算：满 30 秒则解锁回答框 */
+function onSearchPreviewClosed(){
+  if(!searchGateOn || searchUnlocked) return;
+  searchAccumMs += (Date.now() - searchStartTs);
+  searchStartTs = 0;
+  clearInterval(searchTimer); searchTimer = null;
+  if(searchAccumMs >= SEARCH_REQUIRED_MS){
+    searchUnlocked = true;
+    const ta = $('userAnswer');
+    ta.classList.remove('locked');
+    ta.readOnly = false;
+    ta.placeholder = '在这里输入你的答案...（随便写也行）';
+    $('submitAnswerBtn').disabled = false;
+    $('goSearchBtn').textContent = '已完成搜索';
+    $('goSearchBtn').disabled = true;
+    updateGateTip();
+    toast('搜索完成，现在可以回答问题了');
+  }else{
+    updateGateTip();
+    $('goSearchBtn').textContent = '继续搜索（还差 '+fmtSec(SEARCH_REQUIRED_MS-searchAccumMs)+' 秒）';
+    toast('还需再搜索 '+fmtSec(SEARCH_REQUIRED_MS-searchAccumMs)+' 秒');
+  }
 }
 
 /* ============ 网络状态检测 ============ */
@@ -853,6 +1030,14 @@ if('serviceWorker' in navigator){
       if(refreshed) return; refreshed=true; location.reload();
     });
   });
+}
+
+/* 渲染回答页参考链接（真实百度搜索链接，换行展示） */
+function renderRefLink(slot, url){
+  if(!slot) return;
+  if(!url){ slot.innerHTML=''; return; }
+  slot.innerHTML = '<div class="ref-line"><span class="ref-label">参考链接：</span>'
+    + '<a href="'+escapeHtml(url)+'" target="_blank" rel="noopener">'+escapeHtml(url)+'</a></div>';
 }
 
 /* 复制按钮真正写入剪贴板 */
@@ -974,6 +1159,8 @@ function newChat(){
   $('sendBtn').classList.remove('active');
   clearUploads();              // 新建对话清空已上传文件
   questionFiles = [];
+  clearInterval(searchTimer); searchTimer = null;   // 清理可能残留的搜索计时
+  refUrl = '';
   renderWelcome();
   closeDrawer();
   content.scrollTop = 0;
@@ -998,6 +1185,7 @@ function loadChat(id){
       </div>
       <div class="think-detail">${DATA.thinkDetail}</div>
       <div class="answer"></div>
+      <div class="ref-slot"></div>
       <div class="answer-action">
         <button onclick="copyAnswer(this)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>复制</button>
         <button onclick="regenerate()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
@@ -1007,6 +1195,7 @@ function loadChat(id){
     </div>`;
   content.querySelector('.msg-user').textContent = question;
   content.querySelector('.answer').textContent = answer;
+  renderRefLink(content.querySelector('.ref-slot'), c.refUrl || '');
   content.scrollTop = 0;
   closeDrawer();
 }
