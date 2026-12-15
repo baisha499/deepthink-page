@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- DeepThink 对话网页复刻 · 版本 v1.1.0 -->
+<!-- DeepThink 对话网页复刻 · 版本 v1.1.1 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -59,6 +59,12 @@ svg{display:block;}
 }
 .topbar .free-tag .dot{width:6px;height:6px;border-radius:50%;background:var(--green);}
 .topbar .share{color:#4a4f57;flex:0 0 auto;}
+.net-badge{font-size:11px;font-weight:600;padding:3px 8px;border-radius:10px;flex:0 0 auto;white-space:nowrap;}
+.net-badge.online{background:#eafaf1;color:var(--green);}
+.net-badge.offline{background:#f2f3f5;color:#98a0aa;}
+/* 控件离线禁用态 */
+.chip.disabled{opacity:.45;cursor:not-allowed;}
+.chip.disabled:active{transform:none;}
 
 /* 主体内容（可滚动） */
 .content{flex:1;overflow-y:auto;min-height:0;position:relative;}
@@ -256,6 +262,7 @@ svg{display:block;}
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
       <div class="tb-title" id="tbTitle"></div>
+      <div class="net-badge online" id="netBadge">在线</div>
       <div class="free-tag"><span class="dot"></span>完全免费</div>
       <button class="share" aria-label="分享" onclick="shareAsImage()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m0 0L7.5 7.5M12 3l4.5 4.5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
@@ -273,7 +280,7 @@ svg{display:block;}
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
             深度思考
           </button>
-          <button class="chip" onclick="toggleTool(this,'智能搜索')">
+          <button class="chip" id="searchChip" onclick="toggleTool(this,'智能搜索')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
             智能搜索
           </button>
@@ -568,8 +575,65 @@ function toast(msg){
 
 /* 工具按钮切换选中态 */
 function toggleTool(btn,label){
+  // 联网搜索在离线状态下不可用
+  if(label==='智能搜索' && !navigator.onLine){
+    toast('当前未联网，无法启用智能搜索');
+    return;
+  }
   const on=btn.classList.toggle('selected');
   toast((on?'已开启':'已关闭')+label);
+}
+
+/* ============ 网络状态检测 ============ */
+// 每次打开页面都真实探测能否联网（绕过缓存），更新徽章与联网搜索可用性
+async function checkNetwork(){
+  let online = navigator.onLine;
+  if(online){
+    try{
+      const ctrl = new AbortController();
+      const timer = setTimeout(()=>ctrl.abort(), 2500);
+      const res = await fetch(location.pathname+'?__probe='+Date.now(), {cache:'no-store', signal:ctrl.signal});
+      clearTimeout(timer);
+      online = res.ok;
+    }catch(e){ online = false; }
+  }
+  applyNetwork(online);
+}
+function applyNetwork(online){
+  const badge = $('netBadge');
+  const chip = $('searchChip');
+  if(online){
+    badge.textContent='在线'; badge.className='net-badge online';
+    chip.classList.remove('disabled');
+  }else{
+    badge.textContent='离线'; badge.className='net-badge offline';
+    chip.classList.add('disabled');
+    chip.classList.remove('selected');   // 离线时强制关闭联网搜索
+  }
+}
+// 网络变化时实时更新
+window.addEventListener('online', ()=>applyNetwork(true));
+window.addEventListener('offline', ()=>applyNetwork(false));
+
+/* ============ Service Worker：离线可用 + 自动更新最新 ============ */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('./sw.js').then(reg=>{
+      reg.addEventListener('updatefound', ()=>{
+        const nw=reg.installing;
+        if(nw) nw.addEventListener('statechange', ()=>{
+          if(nw.state==='installed' && navigator.serviceWorker.controller){
+            nw.postMessage({type:'SKIP_WAITING'});
+          }
+        });
+      });
+    }).catch(()=>{});
+    // 新 SW 接管后自动刷新一次，确保显示最新
+    let refreshed=false;
+    navigator.serviceWorker.addEventListener('controllerchange', ()=>{
+      if(refreshed) return; refreshed=true; location.reload();
+    });
+  });
 }
 
 /* 复制按钮真正写入剪贴板 */
@@ -738,6 +802,7 @@ function deleteChat(id){
 /* 初始化 */
 renderWelcome();
 renderChatList();
+checkNetwork();   // 打开页面时检测网络状态
 </script>
 </body>
 </html>
