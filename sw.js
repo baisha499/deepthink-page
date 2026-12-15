@@ -2,8 +2,11 @@
    策略：网络优先（联网时永远拿最新版并更新缓存），失败回退缓存（离线也能打开）
    每次代码更新只需改版本号，activate 时会清理旧缓存，确保用户拿到最新 */
 
-const CACHE = 'deepthink-v1.1.1';
-const ASSETS = ['./', './index.html'];
+const CACHE = 'deepthink-v1.2.0';
+const ASSETS = [
+  './', './index.html',
+  './vendor/mammoth.min.js', './vendor/xlsx.full.min.js', './vendor/jszip.min.js'
+];
 
 // 安装：预缓存核心页面
 self.addEventListener('install', e => {

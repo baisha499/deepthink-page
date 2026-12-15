@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- DeepThink 对话网页复刻 · 版本 v1.1.1 -->
+<!-- DeepThink 对话网页复刻 · 版本 v1.2.0 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -137,7 +137,69 @@ svg{display:block;}
 }
 .send:active{transform:scale(.9);}
 .send.active{background:var(--blue-deep);}
+/* + 上传按钮（发送键旁） */
+.attach-add{
+  width:36px;height:36px;border-radius:50%;border:1.5px dashed #c4cad4;background:#fff;
+  display:flex;align-items:center;justify-content:center;color:#7a818d;transition:.2s;flex:0 0 auto;
+}
+.attach-add:active{transform:scale(.9);border-color:var(--blue);color:var(--blue);}
+/* 已上传文件条（输入区：带 × 删除） */
+.attach-strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+.attach-strip:empty{display:none;}
+.file-chip{
+  display:flex;align-items:center;gap:6px;max-width:190px;background:#f4f6fa;border:1px solid #e6e9f0;
+  border-radius:10px;padding:5px 6px 5px 8px;cursor:pointer;position:relative;transition:.15s;
+}
+.file-chip:hover{background:var(--blue-light);border-color:#ccd4ff;}
+.file-chip .f-thumb{
+  width:30px;height:30px;border-radius:6px;object-fit:cover;flex:0 0 auto;background:#e9ecf2;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+}
+.file-chip .f-ext{font-size:9px;font-weight:800;color:#fff;letter-spacing:.2px;}
+.file-chip .f-meta{min-width:0;display:flex;flex-direction:column;line-height:1.3;}
+.file-chip .f-name{font-size:11px;color:#3a3f47;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.file-chip .f-size{font-size:10px;color:#a0a6b0;}
+.file-chip .f-del{
+  width:18px;height:18px;border-radius:50%;background:#c8cdd6;color:#fff;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1;margin-left:1px;
+}
+.file-chip .f-del:hover{background:#e5484d;}
+/* 提问弹窗里的只读文件列表（无 ×，可点击预览） */
+.q-files{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;}
+.q-files:empty{display:none;}
+.q-files .file-chip{cursor:pointer;background:#eef1ff;border-color:#dde3ff;}
 .composer .tip{text-align:center;color:#c0c4cc;font-size:11px;margin-top:9px;}
+
+/* ---- 文件预览弹窗 ---- */
+.preview-overlay{z-index:60;padding:16px;}
+.preview-box{
+  width:100%;max-width:760px;max-height:92vh;background:#fff;border-radius:16px;overflow:hidden;
+  display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3);
+}
+.preview-head{
+  display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex:0 0 auto;
+}
+.preview-name{flex:1;font-size:14px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.preview-close{
+  width:32px;height:32px;border-radius:50%;background:#f2f3f5;color:#5f6570;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;
+}
+.preview-close:hover{background:#e5484d;color:#fff;}
+.preview-body{
+  flex:1;min-height:200px;overflow:auto;background:#f7f8fa;
+  display:flex;align-items:flex-start;justify-content:center;padding:16px;
+}
+.preview-body img{max-width:100%;height:auto;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.1);}
+.preview-body iframe{width:100%;min-height:60vh;border:none;border-radius:8px;background:#fff;}
+.preview-body .doc-view{width:100%;background:#fff;border-radius:8px;padding:24px 28px;line-height:1.8;font-size:14px;color:#2a2e35;box-shadow:0 2px 10px rgba(0,0,0,.05);}
+.doc-view h1,.doc-view h2,.doc-view h3{margin:12px 0 8px;}
+.doc-view table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13px;}
+.doc-view td,.doc-view th{border:1px solid #dfe3ea;padding:6px 9px;text-align:left;}
+.doc-view th{background:#f2f4f8;font-weight:600;}
+.doc-slide{background:#fff;border-radius:8px;padding:28px 30px;margin-bottom:14px;min-height:120px;box-shadow:0 2px 10px rgba(0,0,0,.05);}
+.doc-slide .sl-no{font-size:11px;color:#a0a6b0;margin-bottom:8px;}
+.preview-loading{display:flex;align-items:center;justify-content:center;min-height:200px;color:#8b9099;font-size:14px;}
+.preview-note{font-size:12px;color:#98a0aa;text-align:center;padding:10px;}
 
 /* ================= 弹窗遮罩 ================= */
 .overlay{
@@ -275,7 +337,11 @@ svg{display:block;}
     <div class="composer">
       <div class="box" id="composerBox">
         <textarea id="questionInput" rows="1" placeholder="给 DeepThink 发送消息"></textarea>
+        <div class="attach-strip" id="attachStrip"></div>
         <div class="tools">
+          <button class="attach-add" aria-label="上传文件" onclick="$('fileInput').click()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
           <button class="chip selected" onclick="toggleTool(this,'深度思考')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
             深度思考
@@ -319,6 +385,22 @@ svg{display:block;}
     </div>
   </div>
 
+  <!-- 文件预览弹窗（右上角 × 关闭） -->
+  <div class="overlay preview-overlay" id="ovPreview">
+    <div class="preview-box">
+      <div class="preview-head">
+        <span class="preview-name" id="pvName"></span>
+        <button class="preview-close" aria-label="关闭预览" onclick="closeOverlay('ovPreview')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="preview-body" id="pvBody"></div>
+    </div>
+  </div>
+
+  <!-- 隐藏的文件选择器 -->
+  <input type="file" id="fileInput" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.csv,.json" style="display:none" onchange="onFilesPicked(this)" />
+
   <!-- 弹窗 1：任务提示 -->
   <div class="overlay" id="ovTask">
     <div class="modal">
@@ -337,6 +419,7 @@ svg{display:block;}
       <div class="task-title"><span class="task-no">任务 1/1</span><h3>请回答下面的问题</h3></div>
       <p class="desc" id="questionDesc"></p>
       <div class="q-box" id="questionBox"></div>
+      <div class="q-files" id="qFiles"></div>
       <textarea class="answer-input" id="userAnswer" placeholder="在这里输入你的答案...（随便写也行）"></textarea>
       <div class="reject-hint" id="rejectHint"></div>
       <button class="btn primary full" onclick="submitAnswer()">提交答案</button>
@@ -399,6 +482,7 @@ let pendingThinkSec = null;                // 当前对话完成后记录的真�
 let isRegenerating = false;                // 是否处于「重新生成」流程
 let prevAnswer = '';                       // 重新生成前的旧答案（用于保证不同）
 let baselineAnswer = '';                   // 本次答题框打开时的原答案（用于判断是否同一句话）
+let questionFiles = [];                    // 本次提问携带的附件快照（回答页展示，只读）
 // 重新生成时的备用答案池（保证与旧答案不同）
 const ALT_ANSWERS = [
   '重新想了想：这类讨论变少，其实是因为大家都忙着把自己的答案交给 AI，没空再讨论 AI 了。',
@@ -416,6 +500,113 @@ function saveConversations(){
 }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+
+/* ============ 文件上传与预览 ============ */
+let uploads = [];  // [{id,name,ext,size,url,file}]
+
+function fileExt(name){ const m=String(name).match(/\.([^.]+)$/); return m?m[1].toLowerCase():''; }
+function fmtSize(b){ if(b<1024)return b+' B'; if(b<1048576)return (b/1024).toFixed(1)+' KB'; return (b/1048576).toFixed(1)+' MB'; }
+function imgExt(ext){ return ['jpg','jpeg','png','gif','webp','bmp','svg'].includes(ext); }
+function extColor(ext){
+  if(imgExt(ext))return '#4d8bfe';
+  if(ext==='pdf')return '#e5484d';
+  if(['doc','docx'].includes(ext))return '#2b6cd4';
+  if(['xls','xlsx','csv'].includes(ext))return '#1a9d5c';
+  if(['ppt','pptx'].includes(ext))return '#e8833a';
+  return '#8b9099';
+}
+function chipHtml(f, canDelete){
+  const thumb = imgExt(f.ext)
+    ? '<img class="f-thumb" src="'+f.url+'" alt="">'
+    : '<span class="f-thumb" style="background:'+extColor(f.ext)+'"><span class="f-ext">'+f.ext.toUpperCase().slice(0,4)+'</span></span>';
+  const del = canDelete ? '<span class="f-del" onclick="event.stopPropagation();removeUpload(\''+f.id+'\')">×</span>' : '';
+  return '<div class="file-chip" onclick="previewFile(\''+f.id+'\')">'+thumb+'<span class="f-meta"><span class="f-name">'+escapeHtml(f.name)+'</span><span class="f-size">'+fmtSize(f.size)+'</span></span>'+del+'</div>';
+}
+function renderAttachStrip(){ $('attachStrip').innerHTML = uploads.map(f=>chipHtml(f,true)).join(''); }
+function renderQFiles(){ const el=$('qFiles'); if(el) el.innerHTML = uploads.map(f=>chipHtml(f,false)).join(''); }
+function onFilesPicked(input){
+  const files = Array.from(input.files||[]);
+  files.forEach(function(file){
+    uploads.push({ id:uid(), name:file.name, ext:fileExt(file.name), size:file.size, url:URL.createObjectURL(file), file:file });
+  });
+  input.value='';
+  renderAttachStrip();
+  if(files.length) toast('已添加 '+files.length+' 个文件');
+}
+function removeUpload(id){
+  const i = uploads.findIndex(function(f){return f.id===id;});
+  if(i<0) return;
+  URL.revokeObjectURL(uploads[i].url);
+  uploads.splice(i,1);
+  renderAttachStrip(); renderQFiles();
+  toast('已移除文件');
+}
+function clearUploads(){ uploads.forEach(function(f){URL.revokeObjectURL(f.url);}); uploads=[]; renderAttachStrip(); renderQFiles(); }
+
+/* 动态加载本地库（带缓存，离线也能用） */
+const _libCache={};
+function loadScript(src){
+  if(_libCache[src]) return _libCache[src];
+  _libCache[src]=new Promise(function(res,rej){
+    const el=document.createElement('script'); el.src=src;
+    el.onload=function(){res();}; el.onerror=function(){rej(new Error('库加载失败'));};
+    document.head.appendChild(el);
+  });
+  return _libCache[src];
+}
+
+/* 预览文件：图片/PDF/文本/Word/Excel/PPT */
+function previewFile(id){
+  const f=uploads.find(function(x){return x.id===id;}); if(!f) return;
+  $('pvName').textContent=f.name;
+  const body=$('pvBody');
+  body.innerHTML='<div class="preview-loading">正在载入预览…</div>';
+  openOverlay('ovPreview');
+  const ext=f.ext, file=f.file;
+
+  if(imgExt(ext)){ body.innerHTML='<img src="'+f.url+'" alt="'+escapeHtml(f.name)+'">'; return; }
+  if(ext==='pdf'){ body.innerHTML='<iframe src="'+f.url+'#toolbar=1" title="PDF 预览"></iframe>'; return; }
+  if(['txt','md','csv','json','log','js','css','html','xml'].includes(ext)){
+    file.text().then(function(t){ body.innerHTML='<div class="doc-view"><pre style="white-space:pre-wrap;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px">'+escapeHtml(t)+'</pre></div>'; })
+      .catch(function(){ body.innerHTML='<div class="preview-note">读取失败</div>'; });
+    return;
+  }
+  if(ext==='docx'){
+    loadScript('vendor/mammoth.min.js').then(function(){return file.arrayBuffer();}).then(function(ab){return mammoth.convertToHtml({arrayBuffer:ab});})
+      .then(function(r){ body.innerHTML='<div class="doc-view">'+(r.value||'<p>（文档无文字内容）</p>')+'</div>'; })
+      .catch(function(e){ body.innerHTML='<div class="preview-note">Word 文档预览失败：'+escapeHtml(e.message||'')+'</div>'; });
+    return;
+  }
+  if(['xlsx','xls'].includes(ext)){
+    loadScript('vendor/xlsx.full.min.js').then(function(){return file.arrayBuffer();}).then(function(ab){
+      const wb=XLSX.read(ab,{type:'array'}); let html='';
+      wb.SheetNames.forEach(function(n){ html+='<h3>'+escapeHtml(n)+'</h3>'+XLSX.utils.sheet_to_html(wb.Sheets[n]); });
+      body.innerHTML='<div class="doc-view">'+(html||'<p>（表格为空）</p>')+'</div>';
+    }).catch(function(e){ body.innerHTML='<div class="preview-note">Excel 预览失败：'+escapeHtml(e.message||'')+'</div>'; });
+    return;
+  }
+  if(ext==='pptx'){
+    loadScript('vendor/jszip.min.js').then(function(){return file.arrayBuffer();}).then(function(ab){return JSZip.loadAsync(ab);}).then(function(zip){
+      const names=Object.keys(zip.files).filter(function(n){return /^ppt\/slides\/slide\d+\.xml$/.test(n);})
+        .sort(function(a,b){return parseInt(a.match(/slide(\d+)/)[1])-parseInt(b.match(/slide(\d+)/)[1]);});
+      if(!names.length) throw new Error('未找到幻灯片');
+      return Promise.all(names.map(function(n){return zip.file(n).async('string');})).then(function(xmls){
+        body.innerHTML='<div class="doc-view">'+xmls.map(function(x,i){
+          const texts=[]; const re=/<a:t>([\s\S]*?)<\/a:t>/g; let m;
+          while((m=re.exec(x))!==null){ texts.push(escapeHtml(m[1])); }
+          return '<div class="doc-slide"><div class="sl-no">幻灯片 '+(i+1)+'</div>'+(texts.map(function(t){return '<div>'+t+'</div>';}).join('')||'<div style="color:#b0b5bd">（此页无可提取文字）</div>')+'</div>';
+        }).join('')+'</div>';
+      });
+    }).catch(function(e){ body.innerHTML='<div class="preview-note">PPT 预览失败：'+escapeHtml(e.message||'')+'</div>'; });
+    return;
+  }
+  if(ext==='doc'){ body.innerHTML='<div class="preview-note">旧版 .doc 无法在浏览器内解析，请另存为 .docx 后上传预览</div>'; return; }
+  if(ext==='ppt'){ body.innerHTML='<div class="preview-note">旧版 .ppt 无法在浏览器内解析，请另存为 .pptx 后上传预览</div>'; return; }
+  file.text().then(function(t){ body.innerHTML='<div class="doc-view"><pre style="white-space:pre-wrap;word-break:break-all;font-size:13px">'+escapeHtml(t.slice(0,20000))+'</pre></div>'; })
+    .catch(function(){ body.innerHTML='<div class="preview-note">此文件格式暂不支持网页内预览</div>'; });
+}
+
 
 /* 顶部静态文案 */
 $('bannerText').textContent = DATA.banner;
@@ -443,6 +634,8 @@ function askQuestion(){
   if(q){ question = q; }
   thinkStart = Date.now();   // 从提问这一刻开始真实计时
   pendingThinkSec = null;    // 新提问用真实计时，不沿用历史对话的时间
+  isRegenerating = false;    // 正常新提问一定不是重新生成，清除残留标志
+  questionFiles = uploads.slice();   // 快照本次提问携带的附件（回答页展示用）
   $('taskDesc').textContent = DATA.taskDesc;
   openOverlay('ovTask');
 }
@@ -455,14 +648,15 @@ function showAnswerQuestion(){
   $('userAnswer').value = '';
   baselineAnswer = answer;              // 记录原答案：首次提问时是默认答案
   $('rejectHint').classList.remove('show');
+  renderQFiles();                       // 展示已上传文件（只读，可点预览，无删除）
   openOverlay('ovQuestion');
 }
 
 /* 提交答案 → 成功弹窗 */
 function submitAnswer(){
   let a = $('userAnswer').value.trim();
-  // 输入了和原答案相同的一句话：不进入下一个弹窗，提示用户换一个答案
-  if(a && a === baselineAnswer.trim()){
+  // 仅「重新生成」时拦截相同答案；正常新提问（含内容相同）一律放行
+  if(isRegenerating && a && a === baselineAnswer.trim()){
     const hint = $('rejectHint');
     hint.textContent = '这个问题用户不太满意，请换一个其他答案再回答一次~';
     hint.classList.add('show');
@@ -499,6 +693,7 @@ function regenerate(){
   $('questionBox').textContent = question;
   $('userAnswer').value = '';
   $('rejectHint').classList.remove('show');
+  renderQFiles();                       // 重新生成也展示附件（只读）
   openOverlay('ovQuestion');
 }
 
@@ -537,6 +732,14 @@ function showAnswerPage(){
     </div>`;
   content.querySelector('.msg-user').textContent = question;
   content.querySelector('.answer').textContent = answer;
+  // 用户消息下方展示本次提问携带的附件（只读，可点预览）
+  if(questionFiles.length){
+    const strip=document.createElement('div');
+    strip.className='q-files';
+    strip.style.marginTop='8px';
+    strip.innerHTML=questionFiles.map(f=>chipHtml(f,false)).join('');
+    content.querySelector('.msg-user').after(strip);
+  }
   content.scrollTop = 0;
 }
 
@@ -562,7 +765,7 @@ $('questionInput').addEventListener('keydown',function(e){
 /* 弹窗控制 */
 function openOverlay(id){ $(id).classList.add('show'); }
 function closeOverlay(id){ $(id).classList.remove('show'); }
-[ 'ovTask','ovQuestion','ovDone' ].forEach(id=>{
+[ 'ovTask','ovQuestion','ovDone','ovPreview' ].forEach(id=>{
   $(id).addEventListener('click',e=>{ if(e.target===$(id)) closeOverlay(id); });
 });
 
@@ -753,6 +956,8 @@ function newChat(){
   thinkStart = 0;
   $('questionInput').value = '';
   $('sendBtn').classList.remove('active');
+  clearUploads();              // 新建对话清空已上传文件
+  questionFiles = [];
   renderWelcome();
   closeDrawer();
   content.scrollTop = 0;
