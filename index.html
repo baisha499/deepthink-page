@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- DeepThink 对话网页复刻 · 版本 v1.2.0 -->
+<!-- DeepThink 对话网页复刻 · 版本 v1.2.1 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -601,8 +601,24 @@ function previewFile(id){
     }).catch(function(e){ body.innerHTML='<div class="preview-note">PPT 预览失败：'+escapeHtml(e.message||'')+'</div>'; });
     return;
   }
-  if(ext==='doc'){ body.innerHTML='<div class="preview-note">旧版 .doc 无法在浏览器内解析，请另存为 .docx 后上传预览</div>'; return; }
-  if(ext==='ppt'){ body.innerHTML='<div class="preview-note">旧版 .ppt 无法在浏览器内解析，请另存为 .pptx 后上传预览</div>'; return; }
+  if(ext==='doc'){
+    loadScript('vendor/ole2.min.js').then(function(){return file.arrayBuffer();}).then(function(ab){
+      const doc=OLE2.parseDoc(ab);
+      const paras=doc.paragraphs.map(function(p){return p.text;}).filter(function(t){return t&&t.trim();});
+      body.innerHTML='<div class="doc-view">'+(paras.map(function(t){return '<p>'+escapeHtml(t)+'</p>';}).join('')||'<p>（文档无文字内容）</p>')+'</div>';
+    }).catch(function(e){ body.innerHTML='<div class="preview-note">Word(.doc) 预览失败：'+escapeHtml(e.message||'')+'</div>'; });
+    return;
+  }
+  if(ext==='ppt'){
+    loadScript('vendor/ole2.min.js').then(function(){return file.arrayBuffer();}).then(function(ab){
+      const doc=OLE2.parsePpt(ab);
+      body.innerHTML='<div class="doc-view">'+doc.slides.map(function(sl,i){
+        const texts=(sl.texts||[]).map(function(t){return t.text;}).filter(function(t){return t&&t.trim();});
+        return '<div class="doc-slide"><div class="sl-no">幻灯片 '+(i+1)+'</div>'+(texts.map(function(t){return '<div>'+escapeHtml(t).replace(/\r/g,'<br>')+'</div>';}).join('')||'<div style="color:#b0b5bd">（此页无可提取文字，可能含图片或图形）</div>')+'</div>';
+      }).join('')+'</div>';
+    }).catch(function(e){ body.innerHTML='<div class="preview-note">PPT(.ppt) 预览失败：'+escapeHtml(e.message||'')+'</div>'; });
+    return;
+  }
   file.text().then(function(t){ body.innerHTML='<div class="doc-view"><pre style="white-space:pre-wrap;word-break:break-all;font-size:13px">'+escapeHtml(t.slice(0,20000))+'</pre></div>'; })
     .catch(function(){ body.innerHTML='<div class="preview-note">此文件格式暂不支持网页内预览</div>'; });
 }
