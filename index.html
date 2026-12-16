@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- DeepThink 对话网页复刻 · 版本 v1.2.6 -->
+<!-- DeepThink 对话网页复刻 · 版本 v1.2.7 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -513,13 +513,10 @@ body.desktop .toast{left:calc(50% + 124px);}
     <div class="preview-box">
       <div class="preview-head">
         <div class="pv-nav" id="pvNav">
-          <button class="pv-nav-btn" aria-label="返回" title="返回上一页" onclick="webGoBack()">
+          <button class="pv-nav-btn" aria-label="返回搜索结果" title="返回搜索结果" onclick="webGoBack()">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
           </button>
-          <button class="pv-nav-btn" aria-label="前进" title="前进下一页" onclick="webGoForward()">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-          </button>
-          <button class="pv-nav-btn" aria-label="刷新" title="刷新页面" onclick="webReload()">
+          <button class="pv-nav-btn" aria-label="刷新搜索结果" title="刷新搜索结果" onclick="webReload()">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>
           </button>
         </div>
@@ -1036,21 +1033,17 @@ function getSearchFrame(){
   const f = $('searchFrame');
   return (f && f.contentWindow) ? f.contentWindow : null;
 }
-function webGoBack(){
-  const w = getSearchFrame();
-  if(w){ try{ w.history.back(); }catch(e){ toast('无法返回上一页'); } }
-  else toast('当前没有可返回网页');
-}
-function webGoForward(){
-  const w = getSearchFrame();
-  if(w){ try{ w.history.forward(); }catch(e){ toast('无法前进'); } }
-  else toast('当前没有可前进网页');
-}
-function webReload(){
+/* 跨域 iframe 无法读取/操作其浏览历史（浏览器 SecurityError）。
+   因此「返回/前进/刷新」统一采用可靠做法：重新加载必应搜索结果页。 */
+function resetSearchFrame(msg){
   const f = $('searchFrame');
-  if(f){ try{ f.contentWindow.location.reload(); }catch(e){ f.src = f.src; } }
-  else toast('当前没有可刷新网页');
+  if(!f){ toast('当前没有搜索页面'); return; }
+  f.src = buildSearchUrl(question);   // 父页面可安全设置 src，必应会重新打开搜索结果
+  toast(msg);
 }
+function webGoBack(){ resetSearchFrame('已返回搜索结果'); }
+function webGoForward(){ resetSearchFrame('已前往搜索结果'); }
+function webReload(){ resetSearchFrame('已重新加载搜索结果'); }
 
 /* 点击「去搜索」：打开预览组件，用必应搜索当前问题，并开始计时 */
 function openSearchPreview(){
@@ -1067,7 +1060,7 @@ function openSearchPreview(){
     '<div class="search-progress">'
       +'<div class="sp-row"><span class="sp-label">正在联网搜索：「'+escapeHtml(question)+'」</span><span class="sp-time" id="spTime">0.0s / 30s</span></div>'
       +'<div class="sp-track"><div class="sp-fill" id="spFill"></div></div>'
-      +'<div class="sp-hint" id="spHint">请停留搜索满 30 秒，可以点击左上角 ← 返回、→ 前进浏览网页，然后关闭本预览窗口即可回答问题。</div>'
+      +'<div class="sp-hint" id="spHint">请停留搜索满 30 秒，浏览中可随时点左上角 ← 返回搜索结果，然后关闭本预览窗口即可回答问题。</div>'
     +'</div>'
     +'<iframe id="searchFrame" src="'+url+'" title="联网搜索" style="width:100%;flex:1;min-height:52vh;border:none;border-radius:0 0 8px 8px;background:#fff"></iframe>';
   openOverlay('ovPreview');
