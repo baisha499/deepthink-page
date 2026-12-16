@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- DeepThink 对话网页复刻 · 版本 v1.2.5 -->
+<!-- DeepThink 对话网页复刻 · 版本 v1.2.6 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -187,6 +187,16 @@ svg{display:block;}
   display:flex;align-items:center;justify-content:center;
 }
 .preview-close:hover{background:#e5484d;color:#fff;}
+/* 网页导航按钮：仅联网搜索预览显示，文件预览隐藏 */
+.pv-nav{display:none;align-items:center;gap:4px;flex:0 0 auto;}
+.preview-overlay.search-mode .pv-nav{display:flex;}
+.pv-nav-btn{
+  width:30px;height:30px;border-radius:8px;background:#f2f3f5;color:#5f6570;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;transition:background .15s,transform .1s;
+}
+.pv-nav-btn:hover{background:#e6e8ec;color:#2a2e35;}
+.pv-nav-btn:active{transform:scale(.92);}
+.pv-nav-btn:disabled{opacity:.4;cursor:not-allowed;}
 .preview-body{
   flex:1;min-height:200px;min-width:0;overflow:auto;background:#f7f8fa;
   display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:16px;
@@ -502,6 +512,17 @@ body.desktop .toast{left:calc(50% + 124px);}
   <div class="overlay preview-overlay" id="ovPreview">
     <div class="preview-box">
       <div class="preview-head">
+        <div class="pv-nav" id="pvNav">
+          <button class="pv-nav-btn" aria-label="返回" title="返回上一页" onclick="webGoBack()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <button class="pv-nav-btn" aria-label="前进" title="前进下一页" onclick="webGoForward()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+          <button class="pv-nav-btn" aria-label="刷新" title="刷新页面" onclick="webReload()">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>
+          </button>
+        </div>
         <span class="preview-name" id="pvName"></span>
         <button class="preview-close" aria-label="关闭预览" onclick="closePreview()">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -685,6 +706,7 @@ function loadScript(src){
 function previewFile(id){
   const f=uploads.find(function(x){return x.id===id;}); if(!f) return;
   previewIsSearch = false;
+  $('ovPreview').classList.remove('search-mode');    // 文件预览隐藏网页导航按钮
   clearInterval(searchTimer); searchTimer = null;   // 文件预览暂停搜索计时
   $('pvName').textContent=f.name;
   const body=$('pvBody');
@@ -933,6 +955,8 @@ function closeOverlay(id){ $(id).classList.remove('show'); }
 /* 关闭预览：先结算联网搜索计时，再关闭 */
 function closePreview(){
   if(previewIsSearch) onSearchPreviewClosed();
+  $('ovPreview').classList.remove('search-mode');   // 隐藏网页导航按钮
+  const sf=$('searchFrame'); if(sf) sf.src='about:blank';  // 停止搜索页后台加载
   closeOverlay('ovPreview');
 }
 [ 'ovTask','ovQuestion','ovDone','ovPreview' ].forEach(id=>{
@@ -1007,11 +1031,33 @@ function updateGateTip(){
     + (searchAccumMs>0 ? '（已搜索 <span class="countdown">'+fmtSec(searchAccumMs)+' 秒</span>，还差 '+fmtSec(left)+' 秒）' : '');
 }
 
-/* 点击「去搜索」：打开预览组件，用百度搜索当前问题，并开始计时 */
+/* ===== 联网搜索预览：网页前进/后退/刷新导航 ===== */
+function getSearchFrame(){
+  const f = $('searchFrame');
+  return (f && f.contentWindow) ? f.contentWindow : null;
+}
+function webGoBack(){
+  const w = getSearchFrame();
+  if(w){ try{ w.history.back(); }catch(e){ toast('无法返回上一页'); } }
+  else toast('当前没有可返回网页');
+}
+function webGoForward(){
+  const w = getSearchFrame();
+  if(w){ try{ w.history.forward(); }catch(e){ toast('无法前进'); } }
+  else toast('当前没有可前进网页');
+}
+function webReload(){
+  const f = $('searchFrame');
+  if(f){ try{ f.contentWindow.location.reload(); }catch(e){ f.src = f.src; } }
+  else toast('当前没有可刷新网页');
+}
+
+/* 点击「去搜索」：打开预览组件，用必应搜索当前问题，并开始计时 */
 function openSearchPreview(){
   if(!searchGateOn) return;
   const url = buildSearchUrl(question);
   previewIsSearch = true;
+  $('ovPreview').classList.add('search-mode');   // 显示网页导航按钮
   $('pvName').textContent = '联网搜索：' + (question.length>20 ? question.slice(0,20)+'…' : question);
   const body = $('pvBody');
   body.style.flexDirection = 'column';
@@ -1021,9 +1067,9 @@ function openSearchPreview(){
     '<div class="search-progress">'
       +'<div class="sp-row"><span class="sp-label">正在联网搜索：「'+escapeHtml(question)+'」</span><span class="sp-time" id="spTime">0.0s / 30s</span></div>'
       +'<div class="sp-track"><div class="sp-fill" id="spFill"></div></div>'
-      +'<div class="sp-hint" id="spHint">请停留搜索满 30 秒，然后关闭本预览窗口，即可开始回答问题。</div>'
+      +'<div class="sp-hint" id="spHint">请停留搜索满 30 秒，可以点击左上角 ← 返回、→ 前进浏览网页，然后关闭本预览窗口即可回答问题。</div>'
     +'</div>'
-    +'<iframe src="'+url+'" title="联网搜索" style="width:100%;flex:1;min-height:52vh;border:none;border-radius:0 0 8px 8px;background:#fff"></iframe>';
+    +'<iframe id="searchFrame" src="'+url+'" title="联网搜索" style="width:100%;flex:1;min-height:52vh;border:none;border-radius:0 0 8px 8px;background:#fff"></iframe>';
   openOverlay('ovPreview');
   // 开始/继续计时
   searchStartTs = Date.now();
