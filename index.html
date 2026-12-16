@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- DeepThink 对话网页复刻 · 版本 v1.2.3 -->
+<!-- DeepThink 对话网页复刻 · 版本 v1.2.4 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -99,6 +99,7 @@ svg{display:block;}
 .think-detail{
   display:none;background:#fafbff;border-left:3px solid var(--blue-light);
   color:#8a8f99;font-size:12px;padding:10px 12px;border-radius:0 8px 8px 0;margin:-6px 0 14px;line-height:1.7;
+  white-space:pre-wrap;word-break:break-word;
 }
 .think-detail.show{display:block;}
 .answer{font-size:15px;line-height:1.85;color:var(--text);}
@@ -173,11 +174,12 @@ svg{display:block;}
 /* ---- 文件预览弹窗 ---- */
 .overlay.preview-overlay{z-index:80;padding:16px;}
 .preview-box{
-  width:100%;max-width:760px;max-height:92vh;background:#fff;border-radius:16px;overflow:hidden;
-  display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3);
+  width:100%;max-width:min(760px, 100%);max-height:92vh;background:#fff;border-radius:16px;overflow:hidden;
+  display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3);box-sizing:border-box;min-width:0;
 }
 .preview-head{
-  display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex:0 0 auto;
+  display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);
+  flex:0 0 auto;position:relative;z-index:2;min-width:0;box-sizing:border-box;
 }
 .preview-name{flex:1;font-size:14px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .preview-close{
@@ -186,15 +188,19 @@ svg{display:block;}
 }
 .preview-close:hover{background:#e5484d;color:#fff;}
 .preview-body{
-  flex:1;min-height:200px;overflow:auto;background:#f7f8fa;
-  display:flex;align-items:flex-start;justify-content:center;padding:16px;
+  flex:1;min-height:200px;min-width:0;overflow:auto;background:#f7f8fa;
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:16px;
+  box-sizing:border-box;
 }
-.preview-body img{max-width:100%;height:auto;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.1);}
+.preview-body img{max-width:100%;height:auto;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.1);align-self:center;}
 .preview-body iframe{width:100%;min-height:60vh;border:none;border-radius:8px;background:#fff;}
-.preview-body .doc-view{width:100%;background:#fff;border-radius:8px;padding:24px 28px;line-height:1.8;font-size:14px;color:#2a2e35;box-shadow:0 2px 10px rgba(0,0,0,.05);}
+.preview-body .doc-view{
+  width:100%;max-width:100%;box-sizing:border-box;overflow-x:auto;background:#fff;border-radius:8px;
+  padding:24px 28px;line-height:1.8;font-size:14px;color:#2a2e35;box-shadow:0 2px 10px rgba(0,0,0,.05);
+}
 .doc-view h1,.doc-view h2,.doc-view h3{margin:12px 0 8px;}
-.doc-view table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13px;}
-.doc-view td,.doc-view th{border:1px solid #dfe3ea;padding:6px 9px;text-align:left;}
+.doc-view table{border-collapse:collapse;display:block;width:max-content;max-width:100%;overflow-x:auto;margin:12px 0;font-size:13px;}
+.doc-view td,.doc-view th{border:1px solid #dfe3ea;padding:6px 9px;text-align:left;white-space:nowrap;}
 .doc-view th{background:#f2f4f8;font-weight:600;}
 .doc-slide{background:#fff;border-radius:8px;padding:28px 30px;margin-bottom:14px;min-height:120px;box-shadow:0 2px 10px rgba(0,0,0,.05);}
 .doc-slide .sl-no{font-size:11px;color:#a0a6b0;margin-bottom:8px;}
@@ -456,7 +462,7 @@ svg{display:block;}
       <div class="q-box" id="questionBox"></div>
       <div class="q-files" id="qFiles"></div>
       <div class="search-gate" id="searchGate">
-        <div class="sg-title">需先联网搜索 30 秒</div>
+        <div class="sg-title" id="sgTitle">需先联网搜索 30 秒</div>
         <div class="sg-tip" id="searchGateTip">开启联网搜索后，需搜索满 30 秒才可以回答问题</div>
         <button class="btn primary" id="goSearchBtn" onclick="openSearchPreview()">去搜索</button>
       </div>
@@ -499,19 +505,19 @@ const DATA = {
     tags: ["🔥 完全免费·不限次数·无需付费", "支持长文本、文件上传与联网搜索"]
   },
   defaultQuestion: "为什么讨论AI幻觉的问题现在越来越少了",
-  defaultAnswer: "讨论变少，不是因为幻觉被解决了，而是因为它从“新鲜话题”变成了“已知缺陷”，讨论的焦点和方式发生了转移。",
   taskDesc: "为保障服务畅通，需要您完成一个简单任务，每次点击即可免费使用哦~",
   questionDesc: "这个问题只有你会答，所以请你先答一遍，答完我们就免费告诉你答案。",
   doneDesc: "你已获得 1 次免费使用额度，本次回答已免费解锁。",
   doneWarn: "温馨提示：下次提问仍需完成任务——这就是完全免费的代价。",
-  // 深度思考用时改为真实计时：从提问开始到出结果的实际秒数（不再固定 37.7）
-  thinkDetail: "用户希望探讨为何关于 AI 幻觉的讨论逐渐减少。经过分析，可从话题生命周期与公众认知变化两个角度作答：问题的减少并不代表问题被解决，而是话题从“新鲜话题”沉淀为“已知缺陷”，关注度自然回落，讨论的焦点和方式随之发生转移。"
+  emptyAnswerHint: "请输入文本后再提交~",
+  // 深度思考详情：不写死任何示范内容，展开后展示的就是用户自己填写的回复
+  thinkDetail: ""
 };
 
 const $ = id => document.getElementById(id);
 const content = $('content');
 let question = DATA.defaultQuestion;   // 用户的问题
-let answer = DATA.defaultAnswer;       // 用户自己填的答案（讽刺点：作为 AI 回答返回）
+let answer = '';                       // 用户自己填的答案（不设默认回复，留空则提示输入）
 let thinkStart = 0;                    // 深度思考起始时间戳（真实计时用）
 
 /* ============ 多对话管理（localStorage 持久化） ============ */
@@ -729,21 +735,24 @@ function submitAnswer(){
     return;
   }
   let a = $('userAnswer').value.trim();
+  const hint = $('rejectHint');
+  // 不设默认回复：留空一律提示输入
+  if(!a){
+    hint.textContent = DATA.emptyAnswerHint;
+    hint.classList.add('show');
+    $('userAnswer').focus();
+    return;
+  }
   // 仅「重新生成」时拦截相同答案；正常新提问（含内容相同）一律放行
-  if(isRegenerating && a && a === baselineAnswer.trim()){
-    const hint = $('rejectHint');
+  if(isRegenerating && a === baselineAnswer.trim()){
     hint.textContent = '这个问题用户不太满意，请换一个其他答案再回答一次~';
     hint.classList.add('show');
     $('userAnswer').focus();
     return;
   }
-  $('rejectHint').classList.remove('show');
-  if(isRegenerating){
-    // 重新生成：留空则给一个与原来不同的备用答案
-    if(!a) a = pickDifferentAnswer(prevAnswer.trim());
-    isRegenerating = false;
-  }
-  answer = a || DATA.defaultAnswer;   // 空则用默认答案
+  hint.classList.remove('show');
+  if(isRegenerating) isRegenerating = false;
+  answer = a;   // 用用户填写的 answers，不再有默认回复
   closeOverlay('ovQuestion');
   $('doneDesc').textContent = DATA.doneDesc;
   $('doneWarn').textContent = DATA.doneWarn;
@@ -796,7 +805,7 @@ function showAnswerPage(){
         <span>已深度思考（用时 ${thinkSec} 秒）</span>
         <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
       </div>
-      <div class="think-detail">${DATA.thinkDetail}</div>
+      <div class="think-detail"></div>
       <div class="answer"></div>
       <div class="ref-slot"></div>
       <div class="answer-action">
@@ -808,6 +817,8 @@ function showAnswerPage(){
     </div>`;
   content.querySelector('.msg-user').textContent = question;
   content.querySelector('.answer').textContent = answer;
+  // 深度思考详情 = 用户自己填写的回复（不再写死示范分析）
+  content.querySelector('.think-detail').textContent = answer ? ('经过深度思考，DeepThink 决定把这个问题的回答权交还给你——下面是你自己的答案：\n' + answer) : '';
   renderRefLink(content.querySelector('.ref-slot'), refUrl);
   // 用户消息下方展示本次提问携带的附件（只读，可点预览）
   if(questionFiles.length){
@@ -899,6 +910,7 @@ function setupSearchGate(){
     submitBtn.disabled = true;
     $('goSearchBtn').disabled = false;
     $('goSearchBtn').textContent = '去搜索';
+    $('sgTitle').textContent = '需先联网搜索 30 秒';
     updateGateTip();
   }else{
     gate.classList.remove('show');
@@ -971,8 +983,10 @@ function onSearchPreviewClosed(){
     $('submitAnswerBtn').disabled = false;
     $('goSearchBtn').textContent = '已完成搜索';
     $('goSearchBtn').disabled = true;
-    updateGateTip();
-    toast('搜索完成，现在可以回答问题了');
+    // 把「还需浏览 30 秒」相关文字改成「已完成浏览」
+    $('sgTitle').textContent = '✓ 已完成浏览';
+    $('searchGateTip').innerHTML = '已完成浏览（累计 <span class="countdown">'+fmtSec(searchAccumMs)+' 秒</span>），现在可以回答问题了';
+    toast('已完成浏览，现在可以回答问题了');
   }else{
     updateGateTip();
     $('goSearchBtn').textContent = '继续搜索（还差 '+fmtSec(SEARCH_REQUIRED_MS-searchAccumMs)+' 秒）';
@@ -1066,6 +1080,7 @@ function shareAsImage(){
   if(!content.querySelector('.chat')){ toast('请先发送一条消息再分享'); return; }
   try{
     const q = question, ans = answer;
+    const files = (typeof questionFiles!=='undefined' && questionFiles) ? questionFiles : [];
     const thinkText = content.querySelector('.think-line span')?.textContent || '已深度思考';
     const sec = thinkText.replace(/^已深度思考（/,'').replace(/）$/,'');   // 得到「用时 X.X 秒」
     const W=750, pad=54, innerW=W-pad*2;
@@ -1076,9 +1091,17 @@ function shareAsImage(){
     ctx.font='15px '+fontFamily;
     const qLines=wrapText(ctx,q,innerW-44);
     const aLines=wrapText(ctx,ans,innerW-44);
+    // 附件：文件名 + 类型（扩展名）
+    ctx.font='13px '+fontFamily;
+    const attachLines=[];
+    files.forEach(function(f){
+      const label='· '+f.name+'  ['+(f.ext||'FILE').toUpperCase()+' 类型 · '+fmtSize(f.size)+']';
+      wrapText(ctx,label,innerW-28).forEach(function(l){ attachLines.push(l); });
+    });
+    const attachH = files.length ? (attachLines.length*20 + 22 + 16) : 0;   // 每行20 + 标题22 + 底部间距16
     const lineH=27;
     let H = 44+40 /*顶部logo区*/ + 20+qLines.length*lineH+34 /*问题气泡*/
-          + 40 /*思考行*/ + aLines.length*lineH+30 /*回答*/ + 60 /*署名*/ + 40 /*底部*/;
+          + attachH /*附件区*/ + 40 /*思考行*/ + aLines.length*lineH+30 /*回答*/ + 60 /*署名*/ + 40 /*底部*/;
     canvas.width=W; canvas.height=H;
     // 背景
     ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,W,H);
@@ -1100,6 +1123,17 @@ function shareAsImage(){
     ctx.fillStyle='#22252b';
     qLines.forEach((l,i)=>ctx.fillText(l,bx+18,y+8+24+i*lineH));
     y+=bubbleH+34;
+    // 附件区：文件名 + 类型
+    if(files.length){
+      const boxH=attachLines.length*20+22;
+      ctx.fillStyle='#f4f6ff';
+      roundRect(ctx,pad,y,innerW,boxH,10); ctx.fill();
+      ctx.fillStyle='#4d6bfe'; ctx.font='bold 12px '+fontFamily;
+      ctx.fillText('本次提问的附件',pad+14,y+18);
+      ctx.fillStyle='#3a3f47'; ctx.font='13px '+fontFamily;
+      attachLines.forEach((l,i)=>ctx.fillText(l,pad+14,y+38+i*20));
+      y+=boxH+16;
+    }
     // 思考行
     ctx.fillStyle='#4d6bfe'; ctx.font='15px '+fontFamily;
     ctx.fillText('✦ 已深度思考（'+sec+'）',pad,y); y+=36;
@@ -1153,7 +1187,7 @@ function newChat(){
   currentChatId = null;
   pendingThinkSec = null;
   question = DATA.defaultQuestion;
-  answer = DATA.defaultAnswer;
+  answer = '';
   thinkStart = 0;
   $('questionInput').value = '';
   $('sendBtn').classList.remove('active');
@@ -1183,7 +1217,7 @@ function loadChat(id){
         <span>已深度思考（用时 ${c.thinkSec} 秒）</span>
         <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
       </div>
-      <div class="think-detail">${DATA.thinkDetail}</div>
+      <div class="think-detail"></div>
       <div class="answer"></div>
       <div class="ref-slot"></div>
       <div class="answer-action">
@@ -1195,6 +1229,8 @@ function loadChat(id){
     </div>`;
   content.querySelector('.msg-user').textContent = question;
   content.querySelector('.answer').textContent = answer;
+  // 深度思考详情 = 用户当时填写的回复
+  content.querySelector('.think-detail').textContent = answer ? ('经过深度思考，DeepThink 决定把这个问题的回答权交还给你——下面是你自己的答案：\n' + answer) : '';
   renderRefLink(content.querySelector('.ref-slot'), c.refUrl || '');
   content.scrollTop = 0;
   closeDrawer();
